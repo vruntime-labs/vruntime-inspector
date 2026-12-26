@@ -169,12 +169,52 @@ async function robotsPolicy(origin) {
   } catch { return []; }
 }
 function isDisallowed(pathname, rules) { return rules.some(rule => rule === "/" || pathname.startsWith(rule)); }
+function reconstructionWorkflow(result) {
+  const features = [], seen = new Set();
+  const add = (kind, priority, label, url) => {
+    const clean = redactText(String(label || "").trim()).slice(0, 180);
+    if (!clean) return;
+    const key = kind + "|" + clean.toLowerCase();
+    if (seen.has(key)) return;
+    seen.add(key);
+    features.push("- [" + priority + "] " + kind + ": " + clean + " — " + url);
+  };
+  for (const page of result.pages) {
+    for (const button of page.buttons) add("control", "MUST", button.text || button.type || button.tag, page.url);
+    for (const form of page.forms) add("form", "MUST", (form.method || "GET") + " " + (form.action || page.url), page.url);
+    for (const link of page.links) add("navigation", "SHOULD", link.text || link.url, page.url);
+  }
+  const lines = ["", "## Observed feature backlog", ""];
+  lines.push(...(features.length ? features : ["No labeled controls, forms or navigation items were extracted."]));
+  lines.push(
+    "",
+    "## Suggested delivery sequence",
+    "",
+    "1. **Validate scope:** review every page and source reference; mark missing journeys and states as unknown.",
+    "2. **Architect:** choose an original stack from product requirements; define data models, API contracts and trust boundaries.",
+    "3. **Design:** create original design tokens, responsive layouts, components, copy and assets.",
+    "4. **Build:** implement the application shell, then the verified must-have controls and user journeys.",
+    "5. **Connect services:** implement only separately authorized backend behavior and integrations; never infer private APIs.",
+    "6. **Test:** add acceptance tests for each verified feature, including keyboard, responsive, validation and failure states.",
+    "7. **Review coverage:** map requirements to implementation and tests; label partial, missing and intentionally excluded items. Do not invent a parity score.",
+    "8. **Release:** run security and accessibility checks, verify original branding and assets, then deploy only with explicit approval.",
+    "",
+    "## Clean-room guardrails",
+    "",
+    "- Reimplement behavior independently. Do not copy source code, logos, trademarks, proprietary text, images or private APIs.",
+    "- Treat framework detections and static route/API strings as hypotheses, not verified contracts.",
+    "- Do not execute inspected code or perform active operations without explicit authorization and an appropriate sandbox.",
+    "- Absence of evidence is not evidence that a feature does not exist."
+  );
+  return lines;
+}
+
 function makeMarkdown(result) {
   const lines = ["# Website reconstruction brief", "", "- Target: " + result.target, "- Inspected: " + result.inspectedAt, "- Pages inspected: " + result.pages.length, "- Mode: passive public-web inspection", "", "## Product purpose and visible positioning", result.summary.visiblePurpose || "Not clearly established from the pages inspected.", "", "## Site-wide observations", "- Internal pages discovered: " + result.summary.internalLinkCount, "- Visible feature signals: " + result.summary.featureCount, "- Technical signals: " + (result.summary.technicalSignals.join(", ") || "No reliable framework/CMS signal detected"), "", "## Page inventory"];
   for (const page of result.pages) {
     lines.push("", "### " + (page.title || page.url), "- URL: " + page.url, "- HTTP: " + page.status, "- Description: " + (page.description || "Not found"), "- Headings: " + (page.headings.map(h => "H" + h.level + " " + h.text).join("; ") || "None captured"), "- Visible controls: " + (page.buttons.map(b => b.text || b.type || b.tag).filter(Boolean).join(", ") || "None captured"), "- Forms: " + (page.forms.map(f => f.method + " " + (f.action || "(current page)" )).join("; ") || "None captured"), "- Images without useful alt text: " + page.accessibilitySignals.imagesMissingAlt, "- Scripts: " + page.scripts.length, "- Stylesheets: " + page.stylesheets.length, "- Technical signals: " + (page.technicalSignals.map(s => s.name).join(", ") || "None detected"), "- Visible text excerpt: " + (page.bodyText.slice(0, 1400) || "No text extracted"));
   }
-  lines.push("", "## Rebuild guidance for the connected AI", "Build an original application that implements the observable user-facing capabilities and workflows described above. Do not claim access to private source code, private APIs, databases, authentication-only screens or internal business logic. Use original branding and assets. Where behaviour is not evidenced, ask the user or propose a clearly labelled assumption. Implement features incrementally and validate them against the captured page inventory.", "", "## Unknowns and limitations", ...result.coverage.limitations.map(item => "- " + item), "", "## Evidence policy", "All page details above are observations from publicly fetched HTML. Framework labels are heuristic signals, not proof. Product purpose is summarized from visible page copy, not private business documentation.");
+  lines.push(...reconstructionWorkflow(result), "", "## Rebuild guidance for the connected AI", "Build an original application that implements the observable user-facing capabilities and workflows described above. Do not claim access to private source code, private APIs, databases, authentication-only screens or internal business logic. Use original branding and assets. Where behaviour is not evidenced, ask the user or propose a clearly labelled assumption. Implement features incrementally and validate them against the captured page inventory.", "", "## Unknowns and limitations", ...result.coverage.limitations.map(item => "- " + item), "", "## Evidence policy", "All page details above are observations from publicly fetched HTML. Framework labels are heuristic signals, not proof. Product purpose is summarized from visible page copy, not private business documentation.");
   return lines.join("\n");
 }
 
@@ -232,7 +272,7 @@ function makeDeepMarkdown(result) {
   for (const item of result.assets.scripts) lines.push("", "### " + item.url, "- Bytes: " + item.bytes, "- Browser/API markers: " + (item.behaviorMarkers.join(", ") || "None found"), "- API path candidates: " + (item.endpointCandidates.join(", ") || "None found"), "- Route candidates: " + (item.routeCandidates.join(", ") || "None found"), "- Import specifiers: " + (item.importSpecifiers.slice(0, 20).join(", ") || "None found"), "- Source maps: " + (item.sourceMapReferences.join(", ") || "None found"));
   lines.push("", "## CSS source analysis", "- Analyzed: " + result.assets.stylesheets.length, "- Skipped/unavailable: " + result.assets.stylesheetsSkipped);
   for (const item of result.assets.stylesheets) lines.push("", "### " + item.url, "- Approximate selectors: " + item.selectorCount, "- Custom properties: " + (item.customProperties.join(", ") || "None found"), "- Responsive breakpoints: " + (item.responsiveBreakpoints.join(", ") || "None found"), "- Font families: " + (item.fontFamilies.join(", ") || "None found"), "- Media queries: " + item.mediaQueries.length);
-  lines.push("", "## Evidence interpretation", "- HTML structure is observed from fetched public HTML.", "- JavaScript and CSS findings are derived from downloaded same-origin text assets. Static strings do not prove runtime execution.", "- API and route strings are candidates only; no endpoints were probed.", "- No inspected JavaScript was executed.", "", "## Reconstruction guidance", "Use these findings to plan an original implementation. Treat API and route strings as candidates, not confirmed contracts. Recreate observable workflows with original branding and assets. Clearly label assumptions where behavior is not evidenced.", "", "## Unknowns and limitations", ...result.coverage.limitations.map(x => "- " + x), "", "## Further investigation required", "- Render the target in a controlled browser to capture JavaScript-generated DOM, screenshots, accessibility structure and responsive layouts.", "- Exercise visible controls with authorization and record resulting state transitions.", "- Observe network traffic during those interactions; do not probe guessed endpoints.", "- Private backend source, databases and server-side business logic remain unknown unless separately supplied or authorized.", "", "## Safety", "Public read-only retrieval only. Static assets were not executed. No authentication bypass, endpoint probing or target mutation was performed.");
+  lines.push(...reconstructionWorkflow(result), "", "## Evidence interpretation", "- HTML structure is observed from fetched public HTML.", "- JavaScript and CSS findings are derived from downloaded same-origin text assets. Static strings do not prove runtime execution.", "- API and route strings are candidates only; no endpoints were probed.", "- No inspected JavaScript was executed.", "", "## Reconstruction guidance", "Use these findings to plan an original implementation. Treat API and route strings as candidates, not confirmed contracts. Recreate observable workflows with original branding and assets. Clearly label assumptions where behavior is not evidenced.", "", "## Unknowns and limitations", ...result.coverage.limitations.map(x => "- " + x), "", "## Further investigation required", "- Render the target in a controlled browser to capture JavaScript-generated DOM, screenshots, accessibility structure and responsive layouts.", "- Exercise visible controls with authorization and record resulting state transitions.", "- Observe network traffic during those interactions; do not probe guessed endpoints.", "- Private backend source, databases and server-side business logic remain unknown unless separately supplied or authorized.", "", "## Safety", "Public read-only retrieval only. Static assets were not executed. No authentication bypass, endpoint probing or target mutation was performed.");
   return lines.join("\n");
 }
 async function deepInvestigateWebsite(inputUrl, requestedPages = 4, serviceHost = "") {
