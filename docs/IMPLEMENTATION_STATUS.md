@@ -16,6 +16,8 @@
 - Best-effort in-memory per-isolate request throttling. This is not a durable global rate limiter and must be strengthened before a high-traffic public launch.
 - Local CLI, HAR workbench, evidence ledger, and limited regex-based JavaScript scanner remain available.
 
+- Clean-room reconstruction planner: converts supplied website inspection JSON into a page inventory, deduplicated feature list, technology signals, explicit unknowns, delivery stages, and safety guardrails. Available in hosted Quick Scan/Deep Investigation briefs and locally through the CLI; it does not generate code or copy target assets.
+
 ## Not shipped yet
 
 - JavaScript-rendered browser inspection, DOM snapshots from a live browser, accessibility tree capture, interaction recording, hover/drag/keyboard workflows, or screenshot comparison. Deep Investigation is static source analysis only.

@@ -44,6 +44,9 @@ test("inspects same-origin pages and produces an AI reconstruction brief", async
   assert.ok(data.pages[0].buttons.some(button => button.text === "Start creating"));
   assert.ok(data.pages[0].links.some(link => link.url.endsWith("/features")));
   assert.match(data.aiBriefMarkdown, /Rebuild guidance for the connected AI/);
+  assert.match(data.aiBriefMarkdown, /Observed feature backlog/);
+  assert.match(data.aiBriefMarkdown, /Suggested delivery sequence/);
+  assert.match(data.aiBriefMarkdown, /Clean-room guardrails/);
   assert.ok(data.coverage.limitations.length >= 4);
   assert.equal(JSON.stringify(data).includes("super-secret-value"), false);
 });
@@ -61,6 +64,8 @@ test("deep mode analyzes same-origin JavaScript and CSS without executing them",
   assert.ok(data.assets.scripts[0].behaviorMarkers.includes("localStorage"));
   assert.ok(data.assets.stylesheets[0].customProperties.includes("--brand"));
   assert.match(data.aiBriefMarkdown, /Deep website investigation brief/);
+  assert.match(data.aiBriefMarkdown, /Observed feature backlog/);
+  assert.match(data.aiBriefMarkdown, /Suggested delivery sequence/);
 });
 
 test("deep mode skips cross-origin script assets", async () => {
